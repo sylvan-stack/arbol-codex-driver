@@ -11,10 +11,10 @@ from .cancellation import Cancellation
 from .errors import Failure, safe_failure
 from .event_stream import EventStream, Output, write_json
 from .json_types import Json, string
+from .paths import require_existing_state
 from .run import run
 from .runs import Runs
 from .settings import read_settings, settings_path
-from .paths import require_existing_state
 from .state import State, default_state_directory, fixed_wait
 from .subscriptions import FAMILIES, Subscriptions
 from .tool import inspect_tool, require_tool
