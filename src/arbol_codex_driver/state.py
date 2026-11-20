@@ -12,6 +12,7 @@ from typing import TypedDict, cast
 
 from .errors import Failure
 from .json_types import Json, dumps, iso, loads, timestamp
+from .paths import state_directory
 
 
 class Owner(TypedDict):
@@ -23,7 +24,7 @@ DATA_FORMAT = 1
 
 
 def default_state_directory(home: str) -> Path:
-    return Path(home) / "Library" / "Application Support" / "Arbol" / "drivers" / "codex"
+    return state_directory(home)
 
 
 def fixed_wait(milliseconds: float, env: dict[str, str] | None = None) -> float:

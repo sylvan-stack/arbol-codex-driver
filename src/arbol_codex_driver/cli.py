@@ -14,6 +14,7 @@ from .json_types import Json, string
 from .run import run
 from .runs import Runs
 from .settings import read_settings, settings_path
+from .paths import require_existing_state
 from .state import State, default_state_directory, fixed_wait
 from .subscriptions import FAMILIES, Subscriptions
 from .tool import inspect_tool, require_tool
@@ -47,7 +48,10 @@ async def main(args: list[str]) -> int:
         file = settings_path(home)
         settings, notices = read_settings(file)
         env = dict(os.environ)
-        state = State(string(command.options.get("state-dir")) or default_state_directory(home))
+        default = default_state_directory(home)
+        state = State(string(command.options.get("state-dir")) or default)
+        if state.directory.resolve() == default.resolve():
+            require_existing_state(home, default.absolute())
         state.initialize()
         if command.name in (
             "subscriptions create",

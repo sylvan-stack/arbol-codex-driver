@@ -97,7 +97,7 @@ def package(candidate: str | None) -> Path:
     executable.chmod(0o755)
     manifest = {
         "format": 1, "component": COMPONENT, "packageVersion": version, "entry": ENTRY,
-        "build": number or "0", "candidate": number is None,
+        "build": number or "0", "candidate": number is None, "installationLayout": 2,
         "source": source_provenance(),
         "python": {"version": pin["version"], "target": selected, "provider": pin["provider"],
                    "release": pin["release"], "archiveUrl": distribution["url"],
