@@ -128,8 +128,8 @@ Its three checks run the packaged unit tests, all 38 shared conformance
 scenarios, and exactly one quota-checked ready message on `test-chatgpt`.
 All must pass before the Build becomes `working` and the default.
 
-The build tool writes the launcher to `~/.local/bin`; that folder must be on
-PATH. The launcher is Python and needs no Node.js (SYL-165). With the build tool installed from the sibling
+The build tool then wrote the launcher to `~/.local/bin`; Arbol now writes it
+to `~/.arbol/bin`, which must be on PATH (see Installed places). The launcher is Python and needs no Node.js (SYL-165). With the build tool installed from the sibling
 `arbol` repository and `uv` available, run:
 
 ```sh
@@ -374,6 +374,23 @@ Package version and build number are separate. A source checkout reports build
 `0`; a copied Build reads `build.json` beside its package. Build selection is the
 job of the `arbol-builds` launcher. Package version `1.0.0` stays unchanged
 across Builds until the owner changes it.
+
+## Installed places
+
+Arbol writes the gated launcher `~/.arbol/bin/arbol-codex-driver`. The
+standalone Codex Driver, which signs in and reads the `chatgpt` Subscription
+outside Arbol and which the Backend runs for catalogue and identity, is a
+separate installation:
+`scripts/install_standalone.py <candidate> --state-dir <format-2 state>` copies
+the numbered package to `~/.arbol/tools/arbol-codex-driver/<build>/driver-payload`
+and writes the command `~/.arbol/bin/arbol-codex-driver-standalone`.
+Its earlier places, `~/.local/lib/sylvan-stack/arbol-codex-driver/`,
+`~/Applications/Arbol Codex Driver/bin/` and the `~/.local/bin` link, are
+retired and moved by the relocation delivery.
+
+The owner's PATH reaches every Sylvan Stack command through `~/.arbol/bin`
+(ARC-5.12, ARC-5.14). Nothing is installed in `~/.local`, `~/Applications` or
+`~/Library/Application Support`, and no link is placed in `~/.local/bin`.
 
 ## Sylvan Stack 2
 
