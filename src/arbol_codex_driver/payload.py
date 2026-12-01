@@ -607,7 +607,7 @@ def verify_authority(
             ):
                 raise invalid()
         # Recheck authority bytes after inventory reads. Admission code must
-        # still validate live control/boot/handoff while retaining its mutex.
+        # still validate live control/taint/handoff while retaining its mutex.
         with PrivateDirectory(qualification) as directory:
             if _required(directory, "gate.json") != gate_bytes:
                 raise invalid()

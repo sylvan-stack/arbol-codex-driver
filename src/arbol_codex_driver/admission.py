@@ -44,7 +44,7 @@ from .identity_protocol import (
 )
 from .json_types import Json, Object
 from .payload import COMPONENT, Authority, Payload, verify_authority
-from .process_identity import Identity, boot_uuid, identity_record, matches, process_identity
+from .process_identity import Identity, identity_record, matches, process_identity
 
 NORMAL_FD = "ARBOL_DRIVER_ADMISSION_FD"
 NORMAL_CONTEXT = "ARBOL_DRIVER_ADMISSION_CONTEXT"
@@ -76,8 +76,8 @@ def _version(value: Object) -> None:
 
 def _context(value: Json) -> Object:
     row = object_fields(value, {
-        "version", "kind", "role", "registry", "registrySha256", "component", "epoch", "boot", "invocation",
-        "writer", "parent", "process", "handoff", "nonce", "payloadSha256", "acceptanceSha256", "entry",
+        "version", "kind", "role", "registry", "registrySha256", "component", "epoch", "invocation", "writer",
+        "parent", "process", "handoff", "nonce", "payloadSha256", "acceptanceSha256", "entry",
     })
     _version(row)
     if row["kind"] != "driver-admission-context" or row["role"] not in ("main", "helper") or row["component"] != COMPONENT:
@@ -87,7 +87,6 @@ def _context(value: Json) -> Object:
     for key in ("registrySha256", "payloadSha256", "acceptanceSha256"):
         digest(row[key])
     physical_path(row["registry"])
-    canonical_uuid(row["boot"])
     relative_path(row["entry"])
     identity_record(row["process"])
     parent = object_fields(row["parent"], {"writer", "pid", "startedAt"})
@@ -102,8 +101,8 @@ def _identity(value: Object) -> Identity:
 
 def _writer(value: Json) -> Object:
     row = object_fields(value, {
-        "version", "invocation", "writer", "parent", "component", "epoch", "payloadSha256", "boot", "pid",
-        "startedAt", "phase", "contextSha256",
+        "version", "invocation", "writer", "parent", "component", "epoch", "payloadSha256", "pid", "startedAt",
+        "phase", "contextSha256",
     })
     _version(row)
     if row["component"] != COMPONENT or row["phase"] not in ("active", "terminal"):
@@ -111,7 +110,6 @@ def _writer(value: Json) -> Object:
     for key in ("invocation", "writer", "epoch"):
         token(row[key])
     digest(row["payloadSha256"])
-    canonical_uuid(row["boot"])
     _identity(row)
     if row["parent"] is not None:
         token(row["parent"])
@@ -265,22 +263,17 @@ class Registry:
             deployment = directory.read(deployment_path.name)
         if deployment is not None:
             status = object_fields(parse_bytes(deployment), {
-                "version", "kind", "session", "registrySha256", "gateSha256", "callersSha256", "oldBoot", "newBoot",
-                "phase", "components", "checkpoint",
+                "version", "kind", "session", "registrySha256", "gateSha256", "callersSha256", "phase",
+                "components", "checkpoint",
             })
             _version(status)
             if status["kind"] != "driver-gate-deployment" or status["phase"] not in (
-                "staged", "closed-installed", "awaiting-boot", "boot-verified", "maintaining", "complete", "failed-closed"
+                "staged", "closed-installed", "awaiting-termination", "terminated", "maintaining", "complete", "failed-closed"
             ):
                 raise invalid()
             if status["phase"] != "complete" and not (permit_draining and row["phase"] == "draining"):
                 raise invalid()
             canonical_uuid(status["session"])
-            canonical_uuid(status["oldBoot"])
-            if status["newBoot"] is not None:
-                canonical_uuid(status["newBoot"])
-            elif status["phase"] == "complete":
-                raise invalid()
             token(status["checkpoint"])
             for key in ("registrySha256", "gateSha256", "callersSha256"):
                 digest(status[key])
@@ -306,14 +299,13 @@ class Registry:
             raw_taint = directory.read("taint.json")
         if raw_taint is not None:
             taint = object_fields(parse_bytes(raw_taint), {
-                "version", "component", "epoch", "boot", "reason", "invocation", "payloadSha256"
+                "version", "component", "epoch", "reason", "invocation", "payloadSha256"
             })
             _version(taint)
             if taint["component"] != COMPONENT or taint["reason"] != "legacy":
                 raise invalid()
             for key in ("epoch", "invocation"):
                 token(taint[key])
-            canonical_uuid(taint["boot"])
             if taint["payloadSha256"] is not None:
                 digest(taint["payloadSha256"])
 
@@ -323,11 +315,16 @@ class Registry:
         with PrivateDirectory(self.folder) as directory:
             previous = directory.read("taint.json")
             if previous is not None:
+                # Content-addressed, so a retry finds its own archived bytes.
+                name = "taint-" + sha256(previous) + ".json"
                 with PrivateDirectory(self.folder / "archive") as archive:
-                    archive.publish("taint-" + fresh_token() + ".json", previous)
+                    archived = archive.read(name)
+                    if archived is not None and archived != previous:
+                        raise invalid()
+                    if archived is None:
+                        archive.publish(name, previous)
             directory.publish("taint.json", canonical_bytes({
-                "version": 1, "component": COMPONENT, "epoch": context["epoch"], "boot": context["boot"],
-                "reason": "custody-loss", "invocation": context["invocation"], "payloadSha256": context["payloadSha256"],
+                "version": 1, "component": COMPONENT, "epoch": context["epoch"], "reason": "custody-loss", "invocation": context["invocation"], "payloadSha256": context["payloadSha256"],
             }))
 
 
@@ -374,7 +371,7 @@ def _own_writer(context: Object, context_hash: str) -> Object:
     return {
         "version": 1, "invocation": context["invocation"], "writer": context["writer"], "parent": parent["writer"],
         "component": COMPONENT, "epoch": context["epoch"], "payloadSha256": context["payloadSha256"],
-        "boot": context["boot"], "pid": process["pid"], "startedAt": process["startedAt"], "phase": "active",
+        "pid": process["pid"], "startedAt": process["startedAt"], "phase": "active",
         "contextSha256": context_hash,
     }
 
@@ -389,10 +386,8 @@ def _check_parent(registry: Registry, context: Object) -> None:
         raise invalid()
     row = registry.writer(context["invocation"], parent["writer"])
     if row["phase"] != "active" or _identity(row) != expected or any(
-        row[key] != context[key] for key in ("epoch", "payloadSha256", "boot", "invocation")
+        row[key] != context[key] for key in ("epoch", "payloadSha256", "invocation")
     ):
-        raise invalid()
-    if boot_uuid() != context["boot"]:
         raise invalid()
 
 
@@ -441,7 +436,7 @@ class Session:
         self.registry.check_lock("admission.lock", self.lease)
         self.registry.control(self.context, permit_draining=True, gate_sha256=self.authority.gate_sha256)
         if (
-            not matches(identity_record(self.context["process"])) or boot_uuid() != self.context["boot"]
+            not matches(identity_record(self.context["process"]))
             or self.registry.writer(self.context["invocation"], self.context["writer"])
             != _own_writer(self.context, self.context_hash)
         ):

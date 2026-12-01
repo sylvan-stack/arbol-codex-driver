@@ -8,14 +8,13 @@ import ctypes
 import errno
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import TypedDict, cast
 
-from .identity_protocol import canonical_uuid, integer, invalid, object_fields
+from .identity_protocol import integer, invalid, object_fields
 from .json_types import Json
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -125,20 +124,3 @@ def matches(identity: Identity, *, parent: int | None = None) -> bool:
     expected = identity_record(cast(Json, identity))
     observed = inspect(expected["pid"])
     return observed is not None and observed.identity == expected and (parent is None or observed.parent == parent)
-
-
-def boot_uuid() -> str:
-    try:
-        result = subprocess.run(
-            ["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"],
-            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC"},
-            capture_output=True, timeout=5, check=False,
-        )
-        if result.returncode or len(result.stdout) > 128:
-            raise invalid()
-        text = result.stdout.decode("ascii", "strict")
-        if re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\n?", text) is None:
-            raise invalid()
-        return canonical_uuid(text.rstrip("\n").lower())
-    except (OSError, UnicodeError, subprocess.TimeoutExpired):
-        raise invalid() from None
