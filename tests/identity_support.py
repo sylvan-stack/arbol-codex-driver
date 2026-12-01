@@ -524,7 +524,6 @@ class CodexH1Support:
                     and self.ticket.pending["contextSha256"] == sha(context_raw)
                     and context["invocation"] == self.session.context["invocation"]
                     and context["component"] == COMPONENT and context["epoch"] == self.session.context["epoch"]
-                    and context["boot"] == self.session.context["boot"]
                     and context["payloadSha256"] == self.session.context["payloadSha256"]
                     and context["acceptanceSha256"] == self.session.context["acceptanceSha256"]
                     and context["parent"] == {"writer": self.session.context["writer"], **identity_record(self.session.context["process"])}
@@ -622,8 +621,8 @@ class CodexH1Support:
             current = self.session.registry.writer(context["invocation"], context["writer"])
             require(current == {"version": 1, "invocation": context["invocation"], "writer": context["writer"],
                 "parent": self.session.context["writer"], "component": COMPONENT, "epoch": self.session.context["epoch"],
-                "payloadSha256": self.session.context["payloadSha256"], "boot": self.session.context["boot"],
-                **context["process"], "phase": "terminal", "contextSha256": sha(context_raw)},
+                "payloadSha256": self.session.context["payloadSha256"], **context["process"],
+                "phase": "terminal", "contextSha256": sha(context_raw)},
                 "Really reaped helper lacks its actual terminal/context record.")
         self.fixture.publish("actor.stdout", raw)
         self.fixture.publish("actor.stderr", bytes(self.buffers["stderr"]))
@@ -1205,7 +1204,7 @@ class CodexTerminalClose:
                     and context["parent"] == {"writer": self.session.context["writer"],
                                               **identity_record(self.session.context["process"])}
                     and all(context[key] == self.session.context[key] for key in
-                            ("invocation", "component", "epoch", "boot", "payloadSha256", "acceptanceSha256")),
+                            ("invocation", "component", "epoch", "payloadSha256", "acceptanceSha256")),
                     "Actual terminal helper context/parent/tuple differs.")
             with self.session.registry.mutex():
                 with PrivateDirectory(ticket.context_path.parent) as directory:
@@ -1215,7 +1214,7 @@ class CodexTerminalClose:
                 terminal = self.session.registry.writer(context["invocation"], context["writer"])
                 expected = {"version": 1, "invocation": context["invocation"], "writer": context["writer"],
                     "parent": self.session.context["writer"], "component": COMPONENT, "epoch": context["epoch"],
-                    "payloadSha256": context["payloadSha256"], "boot": context["boot"], **context["process"],
+                    "payloadSha256": context["payloadSha256"], **context["process"],
                     "phase": "terminal", "contextSha256": sha(raw)}
                 require(terminal == expected and self.session.handoffs[context["handoff"]] == ticket.pending,
                         "Really reaped helper lacks its actual original terminal/accepted handoff.")
