@@ -370,11 +370,11 @@ def _owner_home() -> Path:
 
 
 def _installed_registry() -> Path:
-    return _owner_home() / "Builds/registries/arbol"
+    return _owner_home() / ".arbol/builds/arbol"  # ARC-5.16
 
 
 def _payload_root(registry: Path, component: str, number: str) -> Path:
-    base = _owner_home() / ".local/lib/sylvan-stack/arbol/stable" if registry == _installed_registry() else registry
+    base = _owner_home() / ".arbol/builds/arbol-stable" if registry == _installed_registry() else registry
     return base / component / build_number(number) / "driver-payload"
 
 
