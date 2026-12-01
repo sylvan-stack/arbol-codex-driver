@@ -12,6 +12,12 @@ import tempfile
 from pathlib import Path
 
 COMMAND = "arbol-codex-driver"
+STANDALONE_COMMAND = COMMAND + "-standalone"
+LAUNCHER_HEADER = (
+    "#!/bin/sh\n"
+    "unset ARBOL_DRIVER_ADMISSION_FD ARBOL_DRIVER_ADMISSION_CONTEXT "
+    "ARBOL_DRIVER_MAINTENANCE_FD ARBOL_DRIVER_MAINTENANCE_CONTEXT\n"
+)
 
 
 def install(candidate: Path, state: Path) -> str:
@@ -30,18 +36,17 @@ def install(candidate: Path, state: Path) -> str:
     if state.stat().st_uid != os.getuid() or stat.S_IMODE(state.stat().st_mode) != 0o700:
         raise ValueError("The Codex Driver state directory must be private.")
 
-    home = Path.home()
-    route = home / "Applications" / "Arbol Codex Driver" / "bin" / COMMAND
-    previous = home / "Applications" / "Arbol" / "bin" / COMMAND
-    alias = home / ".local" / "bin" / COMMAND
-    if os.path.lexists(alias) and (
-        not alias.is_symlink() or Path(os.readlink(alias)) not in (route, previous)
+    # ARC-5.12, ARC-5.14: the package lives in ~/.arbol/tools and its command in
+    # ~/.arbol/bin, beside the gated launcher that keeps the plain Driver name.
+    arbol = Path.home() / ".arbol"
+    route = arbol / "bin" / STANDALONE_COMMAND
+    library = arbol / "tools" / COMMAND
+    if os.path.lexists(route) and (
+        route.is_symlink() or not route.is_file() or not route.read_text().startswith(LAUNCHER_HEADER)
     ):
-        raise ValueError("The public Codex Driver command belongs to another installation.")
-    library = home / ".local" / "lib" / "sylvan-stack" / COMMAND
+        raise ValueError("The standalone Codex Driver command belongs to another installation.")
     library.mkdir(mode=0o700, parents=True, exist_ok=True)
     route.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    alias.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     destination = library / build
     state_guard = os.open(state / "identity.guard", os.O_RDWR | os.O_NOFOLLOW)
     try:
@@ -57,17 +62,11 @@ def install(candidate: Path, state: Path) -> str:
         with tempfile.TemporaryDirectory(dir=route.parent) as staging:
             prepared = Path(staging) / COMMAND
             prepared.write_text(
-                "#!/bin/sh\n"
-                "unset ARBOL_DRIVER_ADMISSION_FD ARBOL_DRIVER_ADMISSION_CONTEXT "
-                "ARBOL_DRIVER_MAINTENANCE_FD ARBOL_DRIVER_MAINTENANCE_CONTEXT\n"
-                f'exec {shlex.quote(str(executable))} --state-dir {shlex.quote(str(state))} "$@"\n'
+                LAUNCHER_HEADER
+                + f'exec {shlex.quote(str(executable))} --state-dir {shlex.quote(str(state))} "$@"\n'
             )
             prepared.chmod(0o755)
             os.replace(prepared, route)
-        with tempfile.TemporaryDirectory(dir=alias.parent) as staging:
-            prepared = Path(staging) / COMMAND
-            prepared.symlink_to(route)
-            os.replace(prepared, alias)
     finally:
         os.close(state_guard)
     return build
