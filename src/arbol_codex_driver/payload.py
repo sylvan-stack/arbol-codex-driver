@@ -348,9 +348,7 @@ class Authority:
     launchers: tuple[tuple[str, Path, str], ...]
 
 
-DRIVER_COMPONENTS = (
-    "arbol-claude-driver", "arbol-codex-driver", "arbol-mimo-driver", "arbol-pi-driver"
-)
+DRIVER_COMPONENTS = ("arbol-claude-driver", "arbol-codex-driver", "arbol-pi-driver")
 
 
 def registry_identity(registry: Path) -> str:
