@@ -13,11 +13,7 @@ from pathlib import Path
 
 COMMAND = "arbol-codex-driver"
 STANDALONE_COMMAND = COMMAND + "-standalone"
-LAUNCHER_HEADER = (
-    "#!/bin/sh\n"
-    "unset ARBOL_DRIVER_ADMISSION_FD ARBOL_DRIVER_ADMISSION_CONTEXT "
-    "ARBOL_DRIVER_MAINTENANCE_FD ARBOL_DRIVER_MAINTENANCE_CONTEXT\n"
-)
+LAUNCHER_HEADER = "#!/bin/sh\n"
 
 
 def install(candidate: Path, state: Path) -> str:
@@ -37,7 +33,7 @@ def install(candidate: Path, state: Path) -> str:
         raise ValueError("The Codex Driver state directory must be private.")
 
     # ARC-5.12, ARC-5.14: the package lives in ~/.arbol/tools and its command in
-    # ~/.arbol/bin, beside the gated launcher that keeps the plain Driver name.
+    # ~/.arbol/bin, beside the plain Driver command.
     arbol = Path.home() / ".arbol"
     route = arbol / "bin" / STANDALONE_COMMAND
     library = arbol / "tools" / COMMAND

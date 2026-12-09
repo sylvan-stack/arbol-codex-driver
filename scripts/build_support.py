@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = "arbol-codex-driver"
 ENTRY = f"bin/{COMPONENT}"
 PAYLOAD = "driver-payload"
-IDENTITY_METADATA = frozenset(("driver-payload-manifest.json", "driver-capability.json"))
 BUILD_NUMBER = re.compile(r"[1-9a-f][0-9a-f]*\Z")
 
 

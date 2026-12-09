@@ -22,33 +22,16 @@ the native account status only; it starts no authentication.
 Additional-account execution and new Subscription creation are refused. The
 canonical record is protected from sign-out or removal in Arbol. Eligible
 legacy records can be relabelled or retired locally, while their native homes
-and credentials stay in place. The full Build and real-account qualification
-belong to ABR-38. Current testing policy is in [TESTS.md](TESTS.md).
+and credentials stay in place. Current testing policy is in [TESTS.md](TESTS.md).
 
 | | |
 |---|---|
 | Package | `@sylvan-stack/arbol-codex-driver` 1.0.0 |
 | Artifact corpus | `~/Artifacts/arbol-codex-driver` (GitHub `sylvan-stack/arbol-codex-driver-artifacts`) |
 
-## Identity source and qualification (15 November 2026)
+## Subscription identity
 
-ABR-34 implements the Browser Subscription identity producer in source. Its
-implementation checks are static. Registered payload construction, complete
-ordinary Build gates, native/provider behavior, independent final review and
-ABR-38's shared qualification are still required before installed or Browser
-use. No gate, state migration, accepted payload or runtime pass follows from
-this source change. [The Beat](https://github.com/sylvan-stack/forester-artifacts/blob/main/sagas/sylvan-stack/arbol-browser/driver-subscription-identity/ABR-34.md)
-records exact source checkpoints and the remaining qualification routes.
-
-A qualified invocation uses the registered launcher/provider and exact immutable
-payload. Direct invocation of the new source or copied new entry without live
-admission refuses before Driver state access, including for format1. Normal commands and helpers
-hold their independent component admission; state admission survives final
-output and task/executor cleanup. The generic helper API is implemented, while
-retained dev/archived qualification runner wiring belongs to ABR-38. No testing
-workaround supplies production authority.
-
-The exact local operation is:
+The local operation is:
 
 ```text
 subscriptions identity <canonical-id> [--expect <generation>.<witness>]
@@ -61,56 +44,26 @@ database; it performs no run reaping or app-server request. Its revision1 proof
 contains driver, canonical subscription, root generation and lifetime witness.
 The tokens are independent of IDs, timestamps and auth changes. `--expect`
 requires the exact captured pair; a mismatch requires explicit selection and
-rebind. Arbol alone owns application UUIDs. Qualified `info` adds
-`capabilities.subscriptionIdentity: 1` while retaining contract1, package
-version and Build reporting without another tool check solely for capability.
+rebind. Arbol alone owns application UUIDs. `info` reports
+`capabilities.subscriptionIdentity: 1` with contract1, package version and
+Build.
 
-New admitted state starts at format2. Existing format1 retains its legacy
-record behavior and has no positive identity proof or automatic conversion.
-The default is `~/.arbol/drivers/codex`;
-`--state-dir` selects another state directory under the same component gate.
+New state starts at format2. Format1 state is refused with `This Build requires
+Driver state layout 2.` The default is `~/.arbol/drivers/codex`;
+`--state-dir` selects another state directory.
 The active account remains in Codex’s default native profile. Older isolated
 homes are retained as legacy data.
 Root/per-Subscription evidence is separate from record.json. Relabeling and auth
 changes preserve proof; removal/retirement and delayed writes use canonical
 short locks, journals and captured lifetime checks. Pending or unsafe metadata
 refuses proof instead of guessing continuity. The real native status refresh
-uses the existing default home. Older authentication reservations with unknown
-ownership stay fenced for recovery.
+uses the existing default home.
 
-Offline operations are the four fixed Driver child commands `state upgrade`,
-`state identity-reset`, `state restore` and `state identity-recover`, dispatched
-only by the shared `arbol-builds driver-state execute` provider under closed,
-drained, exclusive admission. Every child requires `--confirm-quiescent` and
-absolute canonical paths for `--state-dir`, `--maintenance` and `--backup`;
-upgrade also requires `--from-format 1`, restore alone requires an absolute
-canonical `--source`, and targeted
-recovery alone requires `--subscription <canonical-id> --retire`. A copied
-receipt, environment pair or quiescence assertion alone cannot grant authority.
-The exact live descriptor/context, epoch, payload and attempt must match.
-
-Archives contain only declared format/identity/journal metadata with explicit
-absence and immutable `before/manifest.json`; format1 restore also has
-`conversion-before/manifest.json`. They contain no record/account/auth/home/chat
-or guard/registry bytes. Upgrade publishes the format2 fence before proof and
-resumes its journaled generation. Reset and supported restore settle the same
-fresh context generation across retries. Targeted conservative retirement
-leaves record/credential references unchanged and makes no claim that native
-cleanup succeeded. The provider alone acknowledges the result and reopens
-admission. Known restores invalidate previous bindings; unknown complete file
-rollback has no stronger detection claim.
-
-A registered Build stages the original pinned CPython3.14.8 runtime and exact
-clean committed source under `<Build>/driver-payload`. Complete M
-(`driver-payload-manifest.json`) inventories every descendant except its own
-root M and D; D (`driver-capability.json`) binds the Build, commit/tree,
-interpreter, entry/helpers/import roots and capabilities. Execution uses
-`runtime/python/bin/python3.14 -ISB bin/entry.py` with absolute verified paths.
-Existing root entry/runtime/scripts/test paths link to those same bytes, so
-current gate command strings remain intact. Mutable Build record/log/last-start
-stay outside M. Unregistered static candidates have no D or qualified acceptance.
-Neither packaging declarations nor static inputs issue acceptance; ABR-38 binds
-the final five-repository tuples and evidence separately.
+A Build stages the original pinned CPython 3.14.8 runtime and exact clean
+committed source under `<Build>/driver-payload`. Execution uses
+`runtime/python/bin/python3.14 -ISB bin/entry.py`. Root entry/runtime/scripts/test
+paths link to those same bytes, so check command strings keep working. The
+mutable Build record and log stay outside `driver-payload`.
 
 Current implementation work uses test-free source syntax/type/lint checks.
 [TESTS.md](TESTS.md) owns separately requested test/Build work and the complete
@@ -372,12 +325,13 @@ remain dated; they do not run in the offline suite.
 
 Package version and build number are separate. A source checkout reports build
 `0`; a copied Build reads `build.json` beside its package. Build selection is the
-job of the `arbol-builds` launcher. Package version `1.0.0` stays unchanged
+job of `arbol-builds`. Package version `1.0.0` stays unchanged
 across Builds until the owner changes it.
 
 ## Installed places
 
-Arbol writes the gated launcher `~/.arbol/bin/arbol-codex-driver`. The
+`arbol-builds promote` writes `~/.arbol/bin/arbol-codex-driver`, which starts
+the installed Build directly. The
 standalone Codex Driver, which signs in and reads the `chatgpt` Subscription
 outside Arbol and which the Backend runs for catalogue and identity, is a
 separate installation:

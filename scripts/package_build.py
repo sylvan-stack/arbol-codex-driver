@@ -19,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_support import (  # noqa: E402
     COMPONENT,
     ENTRY,
-    IDENTITY_METADATA,
     PAYLOAD,
     ROOT,
     build_folder,
@@ -29,7 +28,6 @@ from build_support import (  # noqa: E402
     source_provenance,
     target,
 )
-from identity_package import emit, inventory, validate_links  # noqa: E402
 
 
 def archive(distribution: dict[str, Any]) -> Path:
@@ -105,8 +103,6 @@ def package(candidate: str | None) -> Path:
             'root=$(CDPATH= cd -P -- "$directory/.." && pwd -P) || exit 1\n'
             'exec "$root/runtime/python/bin/python3.14" -ISB "$root/bin/entry.py" "$@"\n', encoding="utf-8")
         executable.chmod(0o755)
-        # Reject external/cyclic links before even historical provenance hashing.
-        validate_links(inventory(payload))
         manifest = {
             "format": 1, "component": COMPONENT, "packageVersion": version, "entry": ENTRY,
             "build": number or "0", "candidate": number is None, "source": source,
@@ -116,15 +112,12 @@ def package(candidate: str | None) -> Path:
                        "executableSha256": digest(interpreter)},
             "files": {path.relative_to(payload).as_posix(): digest(path) for path in sorted(payload.rglob("*"))
                       if path.is_file() and runtime not in path.parents
-                      and path.relative_to(payload).as_posix() not in IDENTITY_METADATA | {"package-manifest.json"}},
+                      and path.relative_to(payload).as_posix() != "package-manifest.json"},
         }
         (payload / "package-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         if source_provenance() != source:
             raise ValueError("Source changed during committed packaging.")
-        if number is not None:
-            emit(payload, number, source)
-        # Unregistered candidates retain provenance but get no D/acceptance.
-        # Existing gates keep their exact root paths into these same bytes.
+        # Links at the Build root keep the existing check commands working.
         for name in compatibility:
             (folder / name).symlink_to(Path(PAYLOAD) / name, target_is_directory=(payload / name).is_dir())
     return folder

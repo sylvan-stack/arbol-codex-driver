@@ -219,7 +219,7 @@ class State:
 
     def assert_admitted(self) -> IdentityState:
         if self.identity is None:
-            raise Failure("internal", "Driver state has not been admitted.")
+            raise Failure("internal", "Driver state has not been opened.")
         self.identity.check()
         return self.identity
 
@@ -262,7 +262,7 @@ class State:
 async def with_subscription_directory_lock[T](
     directory: Path, change: Callable[[], Awaitable[T]], env: dict[str, str] | None = None,
 ) -> T:
-    """Existing canonical lock; caller establishes normal or exclusive admission."""
+    """The canonical lock of one Subscription directory."""
     timeout, retry = fixed_wait(10000, env), fixed_wait(50, env)
     private_directory(directory.parent)
     private_directory(directory)

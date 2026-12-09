@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol, cast
 
-from .admission import current_session, standalone_launch
 from .build import build_identity
 from .cancellation import Cancellation, interruptible
 from .environment import clean_environment
@@ -21,8 +20,8 @@ from .identity_protocol import PrivateDirectory
 from .json_types import Json, Object, dumps, loads, object_value, string
 from .owner_setup import DiagnosticScrubber, sanitize_diagnostic
 from .process_groups import collect_process_groups, end_process_groups, force_process_groups
-from .process_identity import matches as admission_matches
-from .process_identity import process_identity as admission_process_identity
+from .process_identity import matches as identity_matches
+from .process_identity import process_identity
 from .state import Owner, fixed_wait, owner_json, private_directory, process_owner, ps_time
 from .tool import OLDEST_SUPPORTED, supported_version
 
@@ -172,10 +171,6 @@ class AppServer:
                     os.close(descriptor)
 
         if launch_identity_path is not None:
-            if not standalone_launch.get():
-                session = current_session()
-                with session.registry.mutex():
-                    session._check()
             raw_read, raw_write = os.pipe()
             try:
                 # Keep the private barrier distinct from child stdio even if
@@ -232,13 +227,13 @@ class AppServer:
             owner = await process_owner(child.pid)
             if owner is None:
                 raise Failure("tool_failed", "Cannot identify the codex app-server process.")
-            blocked_identity = admission_process_identity(child.pid) if launch_identity_path is not None else None
+            blocked_identity = process_identity(child.pid) if launch_identity_path is not None else None
             server.owner = owner
             server.groups[owner["pid"]] = owner
             if launch_identity_path is not None:
                 assert blocked_identity is not None
                 if (
-                    not admission_matches(blocked_identity, parent=os.getpid())
+                    not identity_matches(blocked_identity, parent=os.getpid())
                     or await process_owner(child.pid) != owner or child.returncode is not None
                 ):
                     raise Failure("tool_failed", "The app-server startup process changed.")
@@ -251,13 +246,10 @@ class AppServer:
                 if cancellation is not None:
                     cancellation.check()
                 if (
-                    not admission_matches(blocked_identity, parent=os.getpid())
+                    not identity_matches(blocked_identity, parent=os.getpid())
                     or await process_owner(child.pid) != owner or child.returncode is not None
                 ):
                     raise Failure("tool_failed", "The app-server startup process changed.")
-                if not standalone_launch.get():
-                    session = current_session()
-                    session.registry.check_lock("admission.lock", session.lease)
                 if os.write(barrier_write, b"go\n") != 3:
                     raise Failure("tool_failed", "Cannot release the app-server startup barrier.")
                 close_barrier()
