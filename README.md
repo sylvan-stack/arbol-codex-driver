@@ -70,6 +70,13 @@ Current implementation work uses test-free source syntax/type/lint checks.
 current gates. Historical workflows, test-profile examples and earlier
 format1/Build0 observations below retain their original scope.
 
+## Builds
+
+`scripts/build` packages committed source as a Candidate in
+`~/Builds/arbol-candidates/arbol-codex-driver/<build>/` and prints that folder.
+`scripts/install <candidate-folder>` makes it the Installed Build. A Build runs
+Ruff and strict mypy and no tests.
+
 ## Historical numbered Build workflow
 
 `arbol-builds build arbol-codex-driver` packages the Driver into the next
@@ -324,14 +331,14 @@ selected state directory's `research/`. Historical task scripts and evidence
 remain dated; they do not run in the offline suite.
 
 Package version and build number are separate. A source checkout reports build
-`0`; a copied Build reads `build.json` beside its package. Build selection is the
-job of `arbol-builds`. Package version `1.0.0` stays unchanged
+`0`; a copied Build reads `build.json` beside its package. Package version `1.0.0` stays unchanged
 across Builds until the owner changes it.
 
 ## Installed places
 
-`arbol-builds promote` writes `~/.arbol/bin/arbol-codex-driver`, which starts
-the installed Build directly. The
+`scripts/install` moves a Candidate to
+`~/.arbol/installed/arbol-codex-driver/<build>/` and links
+`~/.arbol/bin/arbol-codex-driver` to its entry. The
 standalone Codex Driver, which signs in and reads the `chatgpt` Subscription
 outside Arbol and which the Backend runs for catalogue and identity, is a
 separate installation:
