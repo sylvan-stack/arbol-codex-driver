@@ -93,7 +93,7 @@
       "status": "available",
       "line_before": 81,
       "end_before": 90,
-      "reason": "Runs the ordinary single-message live Build check on the existing native chatgpt Subscription and layout-2 state. Requires ABR-38 registered gate wiring. Since SYL-329 a Build still runs this live check, one real message (BLD-0.5); it is not a tier test.",
+      "reason": "Runs the ordinary single-message live Build check on the existing native chatgpt Subscription and layout-2 state. Since SYL-329 a Build still runs this live check, one real message (BLD-0.5); it is not a tier test.",
       "review": "individually-reviewed-higher-bar",
       "line": 78,
       "file_sha256": "de6151d37d86104e27fd98fa5732e48123041b08e20084946662821bdb70b089",
@@ -214,7 +214,7 @@
       "reason": "Reports the installed Codex version and one native account read without a token refresh, as booleans only. Starts no login, logout, thread, hook or MCP server and uses only the default native profile.",
       "review": "individually-reviewed-higher-bar",
       "line": 32,
-      "file_sha256": "e1bbc73756b0f626637f05f312d8a4ef8a72ff294dcc2ac061befc131bf64021",
+      "file_sha256": "132ff159be97438c29e5e496a8ff6e1b18512227e950ee7b57629b6084ae99be",
       "previous_id": "src/arbol_codex_driver/dev.py::probe",
       "previous_file": "src/arbol_codex_driver/dev.py",
       "previous_line": 61,
@@ -242,7 +242,7 @@
       "reason": "Runs the real native chatgpt Subscription through the driver. The Build selects one no-tools ready request and observes completion and usage; the extended check adds tools, background output, continuity and stop under its explicit scope.",
       "review": "individually-reviewed-higher-bar",
       "line": 230,
-      "file_sha256": "e1bbc73756b0f626637f05f312d8a4ef8a72ff294dcc2ac061befc131bf64021",
+      "file_sha256": "132ff159be97438c29e5e496a8ff6e1b18512227e950ee7b57629b6084ae99be",
       "previous_id": "src/arbol_codex_driver/dev.py::live_check",
       "previous_file": "src/arbol_codex_driver/dev.py",
       "previous_line": 468,
@@ -3668,15 +3668,6 @@
     "mid_superseded_commented": [
       "tests/mid/test_mid_accounts_continuity.py::Accounts.test_local_concurrent_creation_update_preserves_owner_settings_and_remove_isolated",
       "tests/mid/test_mid_accounts_continuity.py::Accounts.test_login_replacement_cancels_pending_and_sign_out_clears_credentials"
-    ],
-    "prospective_top_superseded_commented": [
-      {
-        "id": "tests/top/test_top_subscription_identity.py::LifetimeRaceTests.test_delayed_account_check_and_usage_preserve_successor_of_same_identifier",
-        "archive_file": "tests/top/test_top_subscription_identity.py",
-        "archive_line": 891,
-        "reason": "The Driver refuses check and usage on every Subscription other than chatgpt before any native start.",
-        "inventory": "The prospective identity cases are not wired into this inventory; ABR-38 owns that wiring."
-      }
     ],
     "stand_in_account_rule": "The stand-ins answer account/read from the scenario part alone; they hold no login, logout or credential file.",
     "live_selection": "Only the existing native chatgpt Subscription, on layout-2 state under ~/.arbol/drivers/codex.",

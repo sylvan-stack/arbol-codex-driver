@@ -1,18 +1,16 @@
 """Bounded identity wire values and private, durable protocol files.
 
-These helpers do not admit a caller or repair state. Callers must hold the
-specified component/state/Subscription authority before using a file helper.
+These helpers do not repair state. Callers hold the state or Subscription lock
+before using a file helper.
 Legacy record serialization deliberately stays in json_types.
 """
 
 import base64
-import hashlib
 import json
 import os
 import re
 import secrets
 import stat
-import uuid
 from pathlib import Path
 from types import TracebackType
 from typing import cast
@@ -21,8 +19,6 @@ from .errors import Failure
 from .json_types import Json, Object
 
 DOCUMENT_LIMIT = 4096
-MANIFEST_LIMIT = 32 * 1024 * 1024
-MANIFEST_ENTRIES = 100000
 
 
 def invalid() -> Failure:
@@ -52,28 +48,6 @@ def token(value: Json) -> str:
 
 def fresh_token() -> str:
     return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii").rstrip("=")
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def digest(value: Json) -> str:
-    if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
-        raise invalid()
-    return value
-
-
-def canonical_uuid(value: Json) -> str:
-    if not isinstance(value, str):
-        raise invalid()
-    try:
-        parsed = uuid.UUID(value)
-    except ValueError:
-        raise invalid() from None
-    if str(parsed) != value:
-        raise invalid()
-    return value
 
 
 def relative_path(value: Json) -> str:

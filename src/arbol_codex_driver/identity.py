@@ -1,7 +1,7 @@
-"""Local format admission, independent of Subscription records and credentials.
+"""Local state format and lifetime guard, independent of Subscription records and credentials.
 
 The independently opened guard survives until explicit settled close or process
-exit. There is no destructor which could release admission before final output.
+exit. No destructor releases it before final output.
 """
 
 import fcntl
@@ -49,7 +49,7 @@ def expected_proof(value: str | None) -> tuple[str, str] | None:
 
 
 def state_format(root: Path) -> int | None:
-    """Read-only unsupported-format preflight; never an admission grant."""
+    """Read-only unsupported-format preflight."""
     if root.resolve(strict=False) != root:
         raise invalid()
     path = root / "format"
@@ -138,19 +138,6 @@ def root_generation(root: Path) -> str:
         return token(value["generation"])
 
 
-def _qualified() -> bool:
-    from .admission import current_session, standalone_launch
-
-    if standalone_launch.get():
-        return True
-
-    try:
-        current_session()
-    except Failure:
-        return False
-    return True
-
-
 @dataclass
 class IdentityState:
     directory: Path
@@ -163,12 +150,7 @@ class IdentityState:
     def open(cls, root: Path) -> IdentityState:
         preflight = state_format(root)
         if preflight == 1:
-            raise Failure(
-                "invalid_input",
-                "This Build requires Driver state layout 2. Migrate the directory under exclusive maintenance.",
-            )
-        if not _qualified():
-            raise invalid()
+            raise Failure("invalid_input", "This Build requires Driver state layout 2.")
         _prepare_directory(root, harden=preflight != 2)
         flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
         if preflight != 2:
@@ -226,31 +208,20 @@ class IdentityState:
             except BlockingIOError:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    raise Failure("in_use", "Driver state is held for identity maintenance.") from None
+                    raise Failure("in_use", "Another invocation is still creating this Driver state.") from None
                 time.sleep(min(0.01, remaining))
 
     def check(self) -> None:
         self.check_guard()
         if state_format(self.directory) != self.format:
             raise invalid()
-        with PrivateDirectory(self.directory) as directory:
-            for name in ("identity-upgrade.json", "identity-maintenance.json"):
-                try:
-                    os.stat(name, dir_fd=directory.fd, follow_symlinks=False)
-                except FileNotFoundError:
-                    continue
-                raise invalid()
         if self.format == 2 and root_generation(self.directory) != self.generation:
             raise invalid()
 
     def require_proof(self) -> str:
         self.check()
         if self.format != 2:
-            raise Failure(
-                "invalid_input",
-                "Subscription identity requires upgraded Driver state.",
-                {"remedy": "Upgrade Driver state under exclusive maintenance before using Subscription identity."},
-            )
+            raise Failure("invalid_input", "Subscription identity requires Driver state layout 2.")
         if self.generation is None:
             raise invalid()
         return self.generation
@@ -521,7 +492,7 @@ class IdentityJournal:
         """Caller has validated a present real record; malformed input refuses.
 
         A dead process, missing progress or an absent record cannot turn a
-        prepared remove into success. Explicit conservative maintenance owns it.
+        prepared remove into success.
         """
         if type(record_present) is not bool:
             raise invalid()
@@ -549,22 +520,3 @@ class IdentityJournal:
         self.complete_remove(pending)
         return "retired"
 
-
-def retire_pending(directory: PrivateDirectory, original: PendingIdentity) -> None:
-    """Exclusive maintenance + canonical short lock, not original cleanup success.
-
-    The caller binds original to its immutable before-entry and validates any
-    current record. No record/credential/progress or root bytes are changed.
-    """
-    original.document()
-    current = IdentityJournal._pending(directory)
-    sidecar = subscription_sidecar(directory)
-    retired: Object = {"version": 1, "witness": original.witness, "state": "retired"}
-    if current is None:
-        if sidecar != retired:
-            raise invalid()
-        return
-    if current != original or sidecar is not None and sidecar["witness"] != original.witness:
-        raise invalid()
-    directory.publish("identity.json", canonical_bytes(retired))
-    directory.delete("identity-pending.json")

@@ -1,7 +1,7 @@
-"""Exact Darwin admission identities, separate from historical Driver owners.
+"""Exact Darwin process identities, separate from historical Driver owners.
 
 The public proc_bsdinfo ABI supplies integer kernel start microseconds. This
-adapter is not a custody oracle and has no ps/wall-clock/tolerant fallback.
+adapter has no ps/wall-clock/tolerant fallback.
 """
 
 import ctypes

@@ -2,24 +2,19 @@ import asyncio
 import os
 import signal
 import sys
-from contextlib import ExitStack
 from pathlib import Path
 from typing import cast
 
-from .admission import current_session, standalone_launch
-from .arguments import Options, parse_arguments
-from .build import build_identity, qualified_capabilities
+from .arguments import parse_arguments
+from .build import build_identity
 from .cancellation import Cancellation
 from .errors import Failure, safe_failure
 from .event_stream import EventStream, Output, write_json
-from .identity_protocol import invalid
 from .json_types import Json, string
-from .maintenance import current_maintenance
 from .run import run
 from .runs import Runs
 from .settings import read_settings, settings_path
 from .state import State, default_state_directory, fixed_wait, prepare_default_state
-from .state_upgrade import Operation
 from .subscriptions import FAMILIES, Subscriptions
 from .tool import inspect_tool, require_tool
 
@@ -29,14 +24,10 @@ class Invocation:
 
     def __init__(self) -> None:
         self.state: State | None = None
-        self.contexts = ExitStack()
 
     def close(self) -> None:
-        try:
-            self.contexts.close()
-        finally:
-            if self.state is not None:
-                self.state.close()
+        if self.state is not None:
+            self.state.close()
 
 
 async def main(args: list[str], *, invocation: Invocation | None = None) -> int:
@@ -61,39 +52,6 @@ async def main(args: list[str], *, invocation: Invocation | None = None) -> int:
         loop.add_signal_handler(signum, cancellation.abort)
     try:
         command = parse_arguments(args)
-        if command.name.startswith("state "):
-            maintenance = current_maintenance()
-            maintenance.recheck()
-            request = maintenance.request
-            expected: Options = {
-                "state-dir": str(request.state), "maintenance": str(request.receipt),
-                "backup": str(request.backup), "confirm-quiescent": True,
-            }
-            if request.operation == "upgrade":
-                expected["from-format"] = "1"
-            if request.source is not None:
-                expected["source"] = str(request.source)
-            if request.subscription is not None:
-                expected.update({"subscription": request.subscription, "retire": True})
-            if command.name != "state " + request.operation or command.options != expected:
-                raise invalid()
-            administration = invocation.contexts.enter_context(Operation(maintenance))
-            match request.operation:
-                case "upgrade":
-                    administrative_result = await administration.upgrade()
-                case "identity-reset":
-                    administrative_result = await administration.reset()
-                case "identity-recover":
-                    administrative_result = await administration.recover()
-                case "restore":
-                    administrative_result = await administration.restore()
-                case _:
-                    raise invalid()
-            cancellation.check()
-            await write_json(output, administrative_result)
-            return 0
-        if not standalone_launch.get():
-            current_session()
         if command.name == "dev stand-in":
             from .stand_in import stand_in
 
@@ -173,7 +131,7 @@ async def main(args: list[str], *, invocation: Invocation | None = None) -> int:
                     "driver": "codex",
                     **identity,
                     "contract": 1,
-                    "capabilities": {**qualified_capabilities(), "cueContext": 1},
+                    "capabilities": {"subscriptionIdentity": 1, "cueContext": 1},
                     "stateDirectory": str(state.directory),
                     "settingsFile": str(file),
                     "tool": tool,
@@ -236,16 +194,11 @@ async def main(args: list[str], *, invocation: Invocation | None = None) -> int:
             loop.remove_signal_handler(signum)
 
 
-def entry(*, standalone: bool = True) -> None:
+def entry() -> None:
     invocation = Invocation()
-    token = standalone_launch.set(standalone)
     try:
         code = asyncio.run(main(sys.argv[1:], invocation=invocation))
     finally:
-        # asyncio.run has joined every remaining task and executor worker;
-        # component authority is still retained by the outer trusted entry.
-        try:
-            invocation.close()
-        finally:
-            standalone_launch.reset(token)
+        # asyncio.run has joined every remaining task and executor worker.
+        invocation.close()
     sys.exit(code)
