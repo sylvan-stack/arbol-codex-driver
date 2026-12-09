@@ -98,7 +98,10 @@ def package(candidate: str | None) -> Path:
         shutil.copy2(committed / "bin/entry.py", binary / "entry.py", follow_symlinks=False)
         executable = payload / ENTRY
         executable.write_text(
-            '#!/bin/sh\ndirectory=${0%/*}\n[ "$directory" != "$0" ] || directory=.\n'
+            '#!/bin/sh\n# ~/.arbol/bin/arbol-codex-driver is a link to this file in the Installed Build.\n'
+            'entry=$0\n[ ! -L "$entry" ] || entry=$(readlink "$entry")\n'
+            'directory=${entry%/*}\n[ "$directory" != "$entry" ] || directory=.\n'
+            'PATH=${PATH:-/usr/bin:/bin}:/opt/homebrew/bin\nexport PATH\n'
             'directory=$(CDPATH= cd -P -- "$directory" && pwd -P) || exit 1\n'
             'root=$(CDPATH= cd -P -- "$directory/.." && pwd -P) || exit 1\n'
             'exec "$root/runtime/python/bin/python3.14" -ISB "$root/bin/entry.py" "$@"\n', encoding="utf-8")
